@@ -64,7 +64,7 @@ function draw(c,t){const[W,H]=[c.canvas.width,c.canvas.height],u=H/1080,D=+S.dur
  c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle=S.bg;c.fillRect(0,0,W,H);
  glow(c,W/2,H*.46,W*.7,S.sky,1);
  c.globalCompositeOperation='screen';
- if(S.style==='Light rays')for(let i=0;i<22;i++){const a=i/22*6.283+rand(i)+t*.04*(i%2?1:-1),w=.02+rand(i+40)*.07;c.fillStyle=rgba(S.accent,li*(.04+.07*rand(i+9))*S.beams/100);c.beginPath();c.moveTo(W/2,H*.4);c.arc(W/2,H*.4,W,a,a+w);c.fill()}
+ if(S.style==='Light rays')for(let i=0;i<22;i++){const a=i/22*6.283+rand(i)+t*.04*(i%2?1:-1),w=.02+rand(i+40)*.07;c.fillStyle=rgba(S.accent,li*(.14+.1*rand(i+9))*S.beams/100);c.beginPath();c.moveTo(W/2,H*.4);c.arc(W/2,H*.4,W,a,a+w);c.fill()}
  if(S.style==='Rolling fog')for(let i=0;i<45;i++){const x=((rand(i)+t*(.008+rand(i+3)*.015))%1.4-.2)*W;glow(c,x,H*(.5+rand(i+7)*.55),H*(.15+rand(i+5)*.3),i%4?'#8c96aa':S.accent,.14*li)}
  if(S.style==='Spotlight stage')for(let i=0;i<4;i++){const x=W*(.12+i*.253),to=W/2+Math.sin(t*.5+i*1.7)*W*.28,g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,rgba('#ffffff',.35*li));g.addColorStop(1,rgba(S.accent,0));c.fillStyle=g;c.filter=`blur(${12*u}px)`;c.beginPath();c.moveTo(x,-20);c.lineTo(to-W*.09,H);c.lineTo(to+W*.09,H);c.fill();c.filter='none'}
  background(c,t,W,H,u,li);
@@ -120,7 +120,7 @@ function draw(c,t){const[W,H]=[c.canvas.width,c.canvas.height],u=H/1080,D=+S.dur
  if(S.fx==='Shockwave'){const d=clamp((at-1.5)/1.5);if(d>0&&d<1){c.strokeStyle=rgba(S.accent,1-d);c.lineWidth=30*u*(1-d)+2;c.beginPath();c.ellipse(W/2,H/2,d*W*.8,d*H*.6,0,0,7);c.stroke()}}
  if(S.fx==='Sparkles')for(let i=0;i<14;i++){const a=Math.max(0,Math.sin(t*3+i*2.4))**6,x=W*(.25+.5*rand(i)),y=H*(.3+.45*rand(i+20)),r=26*u*a;glow(c,x,y,r,'#ffffff',a);c.fillStyle=rgba('#ffffff',a);c.fillRect(x-r*1.5,y-u,r*3,2*u);c.fillRect(x-u,y-r*1.5,2*u,r*3)}
  c.restore();
- const v=c.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.65);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,`rgba(0,0,0,${S.vig/100})`);c.fillStyle=v;c.fillRect(0,0,W,H);
+ const v=c.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.65);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,`rgba(0,0,0,${S.vig/100*(S.style==='Light rays'?.2:1)})`);c.fillStyle=v;c.fillRect(0,0,W,H);
  if(S.grain>0){c.save();c.globalAlpha=S.grain/250;c.globalCompositeOperation='overlay';const f=Math.floor(t*24);c.translate(-(f*97%256),-(f*57%256));c.fillStyle=c.createPattern(noise,'repeat');c.fillRect(0,0,W+256,H+256);c.restore()}
  c.fillStyle='#000';if(S.bars==='On'){const b=(H-W/2.39)/2;c.fillRect(0,0,W,b);c.fillRect(0,H-b,W,b)}
  const f=+S.fade;if(f){const o=Math.min(clamp(t/f),clamp((D-t)/f)),tr=S.trans;c.fillStyle=tr==='White flash'?'#fff':'#000';
