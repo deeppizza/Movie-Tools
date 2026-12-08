@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Credit Roll Maker</title>
+<meta name="claude:search" content="A movie end credits generator. Fill in roles and names or add made-up crew, style the text, preview the scroll, and export an MP4 video at a chosen resolution and frame rate.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;700&family=EB+Garamond:wght@400;700&family=Oswald:wght@400;700&family=Josefin+Sans:wght@400;700&family=Courier+Prime:wght@400;700&family=Cinzel:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#e8eaed;--panel:#fff;--ink:#1b1f27;--mute:#5d6575;--line:#cbd0d9;--go:#2747c7;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1d2027;--panel:#272b34;--ink:#edeff3;--mute:#a3abba;--line:#414755;--go:#8ea6ff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1d2027;--panel:#272b34;--ink:#edeff3;--mute:#a3abba;--line:#414755;--go:#8ea6ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 'Libre Franklin',system-ui,sans-serif}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;padding:16px;align-items:start}
+h1{font:700 22px Oswald,sans-serif;margin:0 0 10px}
+aside{position:sticky;top:12px}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;order:-1}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:6px 8px;min-width:0}
+textarea{width:100%;resize:vertical}
+button{cursor:pointer}button.go{background:var(--go);border-color:var(--go);color:var(--panel);font-weight:700}
+:focus-visible{outline:2px solid var(--go)}
+.row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center}
+.pair{display:flex;gap:6px;margin-top:6px}.pair input{flex:1}.pair textarea{flex:1}
+.head{display:flex;gap:4px;align-items:center}.head b{flex:1}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:8px}
+label{display:flex;flex-direction:column;color:var(--mute);font-size:12px;gap:2px}label>*{color:var(--ink)}
+summary{cursor:pointer;font-weight:700}
+canvas{display:block;max-width:100%;max-height:68vh;margin:auto;background:#000}
+#seek{flex:1}progress{width:100%}
+</style></head><body>
+<nav style="padding:10px 16px 0"><a href="index.html" style="color:var(--go)">Back to deeppizza’s Movie Tools</a></nav>
+<main>
+<section>
+<h1>Credit Roll Maker</h1>
+<details class="box"><summary>Look and layout</summary><div class="opts" id="look"></div></details>
+<details class="box" open><summary>Video and timing</summary><div class="opts" id="video"></div></details>
+<div id="blocks"></div>
+<div class="box"><b>Add a section</b><div class="row" id="adders"></div></div>
+<div class="box"><b>Made-up crew</b><div class="row"><select id="fakeSize" aria-label="Crew size"><option value="1">Indie crew</option><option value="3">Studio picture</option><option value="8">Huge blockbuster</option></select><button id="fake">Add fake credits</button><button id="unfake">Remove fake credits</button></div></div>
+<div class="row"><button id="save">Save project file</button><button id="load">Open project file</button><button id="clear">Clear all</button><input type="file" id="file" accept=".json" hidden></div>
+</section>
+<aside>
+<div class="box"><canvas id="cv"></canvas>
+<div class="row"><button id="play">Play</button><input type="range" id="seek" min="0" max="1000" value="250" aria-label="Preview position"><span id="time"></span></div></div>
+<div class="box"><div class="row"><button class="go" id="export">Export MP4</button><button id="cancel" hidden>Cancel</button><button id="dl" class="go" hidden>Download video</button></div><progress id="prog" value="0" hidden></progress><div id="status" role="status"></div></div>
+</aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const FONTS=['Libre Franklin','EB Garamond','Oswald','Josefin Sans','Courier Prime','Cinzel','Georgia','Arial'];
+const LOOK=[['font','Name font',FONTS],['hfont','Title font',FONTS],['color','Name color','color'],['rcolor','Role color','color'],['hcolor','Heading color','color'],['bg','Background','color'],['layout','Role layout',[['side','Side by side'],['stack','Stacked'],['dots','Dot leaders']]],['caps','Capitals',[['roles','Roles and headings'],['all','Everything'],['none','As typed']]],['size','Text size %','number'],['tsize','Title size %','number'],['line','Line spacing %','number'],['gap','Section gap','number'],['col','Column gap','number'],['track','Letter spacing','number'],['bold','Bold names',[['400','No'],['700','Yes']]]];
+const VIDEO=[['res','Resolution',['1920x1080','3840x2160','2560x1440','1280x720','2048x858','4096x1716','1080x1920','1080x1080']],['fps','Frame rate',['23.976','24','25','29.97','30','48','50','59.94','60','custom']],['cfps','Custom frame rate','number'],['mode','Timing by',[['speed','Scroll speed'],['length','Total scroll time']]],['cross','Seconds to cross screen','number'],['length','Scroll time (seconds)','number'],['snap','Whole-pixel steps (less judder)',[['yes','On (speed mode)'],['no','Off']]],['lead','Black at start (s)','number'],['end','Ending',[['off','Scroll off screen'],['hold','Hold last section']]],['hold','Hold time (s)','number'],['tail','Black at end (s)','number'],['quality','Quality',[['0.12','Good'],['0.22','High'],['0.4','Maximum']]]];
+const DEF={font:'Libre Franklin',hfont:'Oswald',color:'#ffffff',rcolor:'#bbbbbb',hcolor:'#ffffff',bg:'#000000',layout:'side',caps:'roles',size:100,tsize:100,line:145,gap:90,col:40,track:1,bold:'400',res:'1920x1080',fps:'24',cfps:24,mode:'speed',cross:9,length:60,snap:'yes',lead:1,end:'hold',hold:3,tail:1,quality:'0.22'};
+const TYPES={title:'Title',heading:'Heading',credits:'Roles and names',list:'Name list',text:'Text / disclaimer',space:'Blank space'};
+const START=[{t:'title',v:'THE LONG WAY HOME'},{t:'credits',rows:[['Directed by','Your Name'],['Written by','Your Name'],['Produced by','Your Name']]},{t:'heading',v:'Cast'},{t:'credits',rows:[['Mara','Actor Name'],['Theo','Actor Name']]},{t:'text',v:'The characters and events in this motion picture are fictitious.'}];
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S={o:{...DEF},blocks:clone(START)};
+function adopt(d){if(!d||!Array.isArray(d.blocks))throw 0;S={o:{...DEF,...d.o},blocks:d.blocks.filter(b=>TYPES[b.t]).map(b=>({...b,v:String(b.v??''),rows:Array.isArray(b.rows)?b.rows:[['','']]}))}}
+try{adopt(JSON.parse(localStorage.getItem('credits')))}catch(e){}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const btn=(label,fn,title)=>el('button',{textContent:label,onclick:fn,title:title||label,ariaLabel:title||label});
+
+function controls(){for(const [id,list] of [['look',LOOK],['video',VIDEO]]){$(id).replaceChildren(...list.map(([k,name,type])=>{
+ let i;if(Array.isArray(type)){i=el('select');for(const o of type){const[v,t]=Array.isArray(o)?o:[o,o];i.append(new Option(t,v))}}else i=el('input',{type,step:'any'});
+ i.value=S.o[k];i.oninput=()=>{S.o[k]=type==='number'?+i.value:i.value;changed()};return el('label',{},name,i)}))}}
+
+function blocks(){$('blocks').replaceChildren(...S.blocks.map((b,n)=>{
+ const move=d=>{const m=n+d;if(m<0||m>=S.blocks.length)return;[S.blocks[n],S.blocks[m]]=[S.blocks[m],b];redo()};
+ const box=el('div',{className:'box'},el('div',{className:'head'},el('b',{textContent:TYPES[b.t]+(b.fake?' (fake)':'')}),btn('↑',()=>move(-1),'Move up'),btn('↓',()=>move(1),'Move down'),btn('✕',()=>{S.blocks.splice(n,1);redo()},'Delete section')));
+ const field=(tag,val,ph,set)=>{const i=el(tag,{value:val,placeholder:ph,ariaLabel:ph});i.oninput=()=>{set(i.value);changed()};return i};
+ if(b.t==='credits'){b.rows.forEach((r,j)=>{const nm=field('input',r[1],'Name (commas for several)',v=>r[1]=v);
+   nm.onkeydown=e=>{if(e.key==='Enter'){b.rows.splice(j+1,0,['','']);redo();$('blocks').children[n].querySelectorAll('.pair')[j+1].firstChild.focus()}};
+   box.append(el('div',{className:'pair'},field('input',r[0],'Role',v=>r[0]=v),nm,btn('✕',()=>{b.rows.splice(j,1);redo()},'Delete row')))});
+  box.append(el('div',{className:'row'},btn('Add role',()=>{b.rows.push(['','']);redo()})))}
+ else if(b.t!=='space'){const t=field('textarea',b.v,b.t==='list'?'One name per line':'Text',v=>b.v=v);t.rows=b.t==='list'?5:2;box.append(el('div',{className:'pair'},t))}
+ return box}))}
+
+let L,pos=.25,playing=false,last=0;
+const cv=$('cv'),cx=cv.getContext('2d');
+function layout(){const o=S.o,[W,H]=o.res.split('x').map(Number),k=W>=H?Math.min(W/1920,H/1080):W/1200;
+ const base=34*k*o.size/100,items=[],m=el('canvas').getContext('2d');let y=0,lastTop=0,lastBot=0;
+ const up=(s,role)=>o.caps==='all'||(o.caps==='roles'&&role)?s.toUpperCase():s;
+ const font=(px,f,w)=>`${w} ${px}px "${f}", sans-serif`;
+ const put=(text,x,align,px,f,w,color,max)=>items.push({text,x,y:y+px/2,align,font:font(px,f,w),color,max,h:px,ls:o.track*k*px/base});
+ const wrap=(s,px,max)=>{m.font=font(px,o.font,400);m.letterSpacing=o.track*k+'px';const out=[];for(const p of s.split('\n')){let l='';for(const w of p.split(' ')){const t=l?l+' '+w:w;if(l&&m.measureText(t).width>max){out.push(l);l=w}else l=t}out.push(l)}return out};
+ for(const b of S.blocks){const top=y,lh=base*o.line/100;
+  if(b.t==='title'||b.t==='heading'){const px=(b.t==='title'?2.6*o.tsize/100:1.35)*base;for(const s of b.v.split('\n')){put(up(s,b.t==='heading'),W/2,'center',px,o.hfont,700,o.hcolor,W*.9);y+=px*o.line/100}}
+  else if(b.t==='credits')for(const[r,names] of b.rows){const ns=String(names).split(',').map(s=>s.trim()),role=up(String(r),true),g=o.col*k/2;
+   if(o.layout==='stack'){put(role,W/2,'center',base*.75,o.font,400,o.rcolor,W*.8);y+=lh*.8;for(const s of ns){put(up(s),W/2,'center',base*1.1,o.font,o.bold,o.color,W*.8);y+=lh}y+=lh*.35}
+   else if(o.layout==='dots'){const half=Math.min(W*.4,650*k);for(const[j,s] of ns.entries()){const name=up(s);if(!j){put(role,W/2-half,'left',base,o.font,400,o.rcolor,half*.95);m.font=font(base,o.font,400);m.letterSpacing=o.track*k+'px';const a=W/2-half+Math.min(m.measureText(role).width,half*.95)+g;m.font=font(base,o.font,o.bold);const z=W/2+half-Math.min(m.measureText(name).width,half*.95)-g;if(z>a)put('.'.repeat(Math.floor((z-a)/(base*.5))),a,'left',base,o.font,400,o.rcolor,z-a)}put(name,W/2+half,'right',base,o.font,o.bold,o.color,half*.95);y+=lh}}
+   else ns.forEach((s,j)=>{if(!j)put(role,W/2-g,'right',base*.9,o.font,400,o.rcolor,W*.45-g);put(up(s),W/2+g,'left',base,o.font,o.bold,o.color,W*.45-g);y+=lh})}
+  else if(b.t==='list'){const ns=b.v.split('\n').filter(s=>s.trim()),c=W>H?3:2,cw=W*.84/c;ns.forEach((s,j)=>{const rest=ns.length%c,lastRow=rest&&j>=ns.length-rest,x=W/2+((j%c)-((lastRow?rest:c)-1)/2)*cw;put(up(s),x,'center',base*.9,o.font,o.bold,o.color,cw*.94);if(j%c===c-1||j===ns.length-1)y+=lh})}
+  else if(b.t==='text'){const px=base*.75;for(const s of wrap(b.v,px,Math.min(W*.8,1200*k))){put(s,W/2,'center',px,o.font,400,o.color,W*.9);y+=px*o.line/100}}
+  else y+=300*k;
+  lastTop=top;lastBot=y;y+=o.gap*k*(b.t==='heading'?.35:1)}
+ const fps=o.fps==='custom'?Math.min(120,Math.max(1,o.cfps||24)):({'23.976':24000/1001,'29.97':30000/1001,'59.94':60000/1001}[o.fps]||+o.fps);
+ const dist=o.end==='hold'?Math.max(0,H/2+(lastTop+lastBot)/2):H+lastBot;
+ let step=o.mode==='length'?dist/(Math.max(1,o.length)*fps):H/(Math.max(1,o.cross)*fps);
+ if(o.mode==='speed'&&o.snap==='yes')step=Math.max(1,Math.round(step));
+ const roll=dist/step/fps,lead=Math.max(0,o.lead),hold=o.end==='hold'?Math.max(0,o.hold):0,total=lead+roll+hold+Math.max(0,o.tail);
+ L={W,H,items,fps,dist,step,lead,roll,hold,total,frames:Math.max(1,Math.ceil(total*fps))}}
+
+function draw(c,t){const{W,H,items,fps,dist,step,lead,roll,hold}=L,o=S.o;c.fillStyle=o.bg;c.fillRect(0,0,W,H);
+ if(t<lead||(t>lead+roll+hold))return;
+ const off=Math.min(dist,Math.max(0,t-lead)*fps*step),after=t-lead-roll;
+ c.globalAlpha=o.end==='hold'&&hold?Math.min(1,Math.max(0,(hold-after)/Math.min(1,hold))):1;
+ c.textBaseline='middle';
+ for(const i of items){const y=H+i.y-off;if(y<-i.h||y>H+i.h)continue;c.font=i.font;c.letterSpacing=i.ls+'px';c.textAlign=i.align;c.fillStyle=i.color;c.fillText(i.text,i.x,y,i.max)}
+ c.globalAlpha=1}
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function preview(){const s=Math.min(1,1280/L.W),w=Math.round(L.W*s),h=Math.round(L.H*s);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}cx.setTransform(s,0,0,s,0,0);draw(cx,pos*L.total);$('seek').value=pos*1000;$('time').textContent=clock(pos*L.total)+' / '+clock(L.total)}
+let timer,video=null;
+function changed(){clearTimeout(timer);timer=setTimeout(refresh,120);video=null;$('dl').hidden=true;try{localStorage.setItem('credits',JSON.stringify(S))}catch(e){}}
+async function fontsReady(){try{await Promise.all([S.o.font,S.o.hfont].flatMap(f=>[400,700].map(w=>document.fonts.load(`${w} 40px "${f}"`))))}catch(e){}}
+async function refresh(){await fontsReady();layout();preview()}
+function redo(){blocks();changed()}
+function tick(now){if(!playing)return;pos+=(now-last)/1000/L.total;last=now;if(pos>=1){pos=1;stop()}preview();if(playing)requestAnimationFrame(tick)}
+function stop(){playing=false;$('play').textContent='Play'}
+$('play').onclick=()=>{if(playing)return stop();if(pos>=1)pos=0;playing=true;$('play').textContent='Pause';last=performance.now();requestAnimationFrame(tick)};
+$('seek').oninput=e=>{stop();pos=e.target.value/1000;preview()};
+
+for(const[t,name] of Object.entries(TYPES))$('adders').append(btn(name,()=>{S.blocks.push({t,v:'',rows:[['','']]});redo()}));
+const pick=a=>a[Math.random()*a.length|0];
+const FIRST='Ada Bruno Celeste Dmitri Elena Felix Greta Hollis Imani Jasper Keiko Lorenzo Mabel Nikhil Opal Pavel Quinn Rosa Soren Tamsin Ulises Vera Wendell Ximena Yusuf Zadie Marcus Priya Colm Ines'.split(' ');
+const LAST='Abernathy Bellweather Castellano Drummond Eklund Fairbanks Goldwyn-Hart Hashimoto Ibarra Juneau Kowalczyk Lindqvist Mbeki Navarro Okafor Pemberton Quillfeather Rasmussen Santangelo Thorne Underhill Vasquez Whitlock Yamada Zielinski Marsh Nair Doyle'.split(' ');
+const name=()=>pick(FIRST)+' '+pick(LAST);
+const DEPTS={Producers:'Executive Producer,Co-Producer,Associate Producer,Line Producer,Unit Production Manager,First Assistant Director,Second Assistant Director',Camera:'Director of Photography,Camera Operator,First Assistant Camera,Second Assistant Camera,Steadicam Operator,Digital Imaging Technician,Still Photographer',Lighting_and_Grip:'Gaffer,Best Boy Electric,Electrician,Key Grip,Best Boy Grip,Dolly Grip,Rigging Gaffer',Art:'Production Designer,Art Director,Set Decorator,Property Master,Leadman,Greensman,Scenic Artist',Costume_and_Makeup:'Costume Designer,Wardrobe Supervisor,Set Costumer,Makeup Department Head,Key Hair Stylist',Sound:'Production Sound Mixer,Boom Operator,Supervising Sound Editor,Foley Artist,Re-Recording Mixer,Composer',Post_Production:'Editor,Assistant Editor,Colorist,Visual Effects Supervisor,Compositor,Post Production Supervisor',Production:'Location Manager,Script Supervisor,Production Coordinator,Stunt Coordinator,Transportation Captain,Craft Service,Set Medic,Production Assistant'};
+$('fake').onclick=()=>{const n=+$('fakeSize').value,add=[];for(const[d,roles] of Object.entries(DEPTS)){add.push({t:'heading',v:d.replace(/_/g,' '),fake:1},{t:'credits',fake:1,rows:roles.split(',').slice(0,n===1?3:99).map(r=>[r,Array.from({length:n>1&&/Assistant|Compositor|Electrician|Costumer/.test(r)?n:1},name).join(', ')])})}
+ if(n>3)add.push({t:'heading',v:'Visual Effects Artists',fake:1},{t:'list',fake:1,v:Array.from({length:90},name).join('\n')});
+ const end=S.blocks.at(-1)?.t==='text'?S.blocks.length-1:S.blocks.length;S.blocks.splice(end,0,...add);redo()};
+$('unfake').onclick=()=>{S.blocks=S.blocks.filter(b=>!b.fake);redo()};
+let armed;$('clear').onclick=e=>{if(!armed){armed=setTimeout(()=>{armed=0;e.target.textContent='Clear all'},3000);e.target.textContent='Click again to clear';return}clearTimeout(armed);armed=0;e.target.textContent='Clear all';S.blocks=[];redo()};
+
+const say=t=>$('status').textContent=t;
+const dlReady=Promise.resolve({save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}});
+async function offer(filename,data){const d=await dlReady;if(!d)return say('Downloads aren’t available in this view. Open the published page in a desktop browser.');try{await d.save({filename,data});say('Saved '+filename)}catch(e){say('Not saved: '+(e.message||e.code))}}
+$('save').onclick=()=>offer('credits-project.json',JSON.stringify(S));
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{try{adopt(JSON.parse(await e.target.files[0].text()));controls();redo()}catch(x){say('That file isn’t a credits project.')}e.target.value=''};
+$('dl').onclick=()=>video&&offer('end-credits.mp4',video);
+
+let cancel=false;
+$('cancel').onclick=()=>cancel=true;
+$('export').onclick=async()=>{
+ if(!window.VideoEncoder||!window.Mp4Muxer)return say('This browser can’t encode video. Try a current Chrome or Edge on a computer.');
+ stop();video=null;cancel=false;$('dl').hidden=true;$('export').disabled=true;let enc;
+ try{await fontsReady();layout();const{W,H,fps,frames}=L;
+  const base={width:W,height:H,framerate:fps,bitrate:Math.min(120e6,Math.max(4e6,Math.round(W*H*fps*+S.o.quality)))};
+  let cfg,kind;for(const[codec,k] of [['avc1.640034','avc'],['avc1.4d0034','avc'],['avc1.42003e','avc'],['vp09.00.51.08','vp9']]){const c={...base,codec};if((await VideoEncoder.isConfigSupported(c)).supported){cfg=c;kind=k;break}}
+  if(!cfg)throw Error('this size and frame rate aren’t supported here. Try 1920x1080.');
+  const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:kind,width:W,height:H},fastStart:'in-memory'});
+  let fail;enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>fail=e});enc.configure(cfg);
+  const off=el('canvas',{width:W,height:H}),c=off.getContext('2d',{alpha:false});
+  $('prog').hidden=false;$('cancel').hidden=false;
+  for(let i=0;i<frames&&!cancel;i++){if(fail)throw fail;draw(c,i/fps);const ts=Math.round(i*1e6/fps);
+   const f=new VideoFrame(off,{timestamp:ts,duration:Math.round((i+1)*1e6/fps)-ts});enc.encode(f,{keyFrame:i%Math.round(fps*2)===0});f.close();
+   while(enc.encodeQueueSize>6&&!fail)await new Promise(r=>setTimeout(r,4));
+   if(i%12===0){$('prog').value=i/frames;say(`Rendering frame ${i+1} of ${frames}`);await new Promise(r=>setTimeout(r))}}
+  if(cancel)say('Export cancelled.');else{await enc.flush();if(fail)throw fail;mux.finalize();video=new Blob([mux.target.buffer],{type:'video/mp4'});$('dl').hidden=false;say(`Video ready: ${(video.size/1e6).toFixed(1)} MB, ${kind==='avc'?'H.264':'VP9'}, ${+fps.toFixed(3)} fps.`)}
+ }catch(e){say('Export failed: '+e.message)}
+ if(enc&&enc.state!=='closed')enc.close();$('export').disabled=false;$('prog').hidden=true;$('cancel').hidden=true};
+controls();blocks();refresh();document.fonts.ready.then(refresh);
+</script></body></html>
